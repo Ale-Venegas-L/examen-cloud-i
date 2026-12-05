@@ -12,13 +12,14 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
-import lombok.RequiredArgsConstructor;
-
 @RestController
 @RequestMapping("/api/v1/pedidos")
-@RequiredArgsConstructor
 public class PedidoController {
     private final PedidoProducer pedidoProducer;
+
+    public PedidoController(PedidoProducer pedidoProducer) {
+        this.pedidoProducer = pedidoProducer;
+    }
 
     private final AtomicLong secuencia = new AtomicLong(1000);
 
