@@ -1,7 +1,8 @@
 import { useMsal } from '@azure/msal-react'
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom'
 import { Toast } from 'react-bootstrap'
+import { getAccessToken } from '../auth/msal'
 
 export const Pedidos = () => {
   const { accounts } = useMsal()
@@ -26,12 +27,18 @@ export const Pedidos = () => {
     try {
       setLoading(true)
       // Usamos la API de RabbitMQ en puerto 8080
+      const token = await getAccessToken()
       const response = await fetch('http://localhost:8080/api/v1/pedidos', {
         credentials: 'include',
         headers: {
           'Accept': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
       })
+      if (response.status === 401) {
+        setError('Sin autorización (401): el backend rechazó el token de Microsoft Entra ID')
+        return
+      }
       if (!response.ok) {
         throw new Error('Error al cargar pedidos de RabbitMQ')
       }
@@ -49,14 +56,25 @@ export const Pedidos = () => {
   // Enviar pedido al microservicio RabbitMQ (POST /api/v1/pedidos)
   const enviarPedidoRabbit = async (pedidoData) => {
     try {
+      const token = await getAccessToken()
       const response = await fetch('http://localhost:8080/api/v1/pedidos', {
         method: 'POST',
         credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify(pedidoData),
+        body: JSON.stringify({
+          cliente: pedidoData.cliente,
+          producto: pedidoData.producto,
+          cantidad: pedidoData.cantidad,
+          estado: pedidoData.estado,
+        }),
       })
+      if (response.status === 401) {
+        mostrarToast('Sin autorización (401): el backend rechazó el token de Microsoft Entra ID', 'danger')
+        return
+      }
       if (!response.ok) {
         throw new Error('Error al enviar el pedido a RabbitMQ')
       }
@@ -121,16 +139,17 @@ export const Pedidos = () => {
                   e.preventDefault()
                   const cliente = (e.target.cliente || e.target.querySelector('#cliente')).value
                   const producto = (e.target.producto || e.target.querySelector('#producto')).value
+                  const cantidad = (e.target.cantidad || e.target.querySelector('#cantidad')).value
                   
-                  if (!cliente || !producto) {
-                    mostrarToast('El cliente y el producto son obligatorios', 'error')
+                  if (!cliente || !producto || !cantidad) {
+                    mostrarToast('El cliente, el producto y la cantidad son obligatorios', 'error')
                     return
                   }
                   
                   const pedido = {
                     cliente: cliente.trim(),
                     producto: producto.trim(),
-                    cantidad: 1,
+                    cantidad: parseInt(cantidad, 10) || 1,
                     estado: 'PENDIENTE',
                   }
                   
@@ -161,6 +180,18 @@ export const Pedidos = () => {
                     maxLength="120"
                     autoComplete="off"
                     required
+                    className="form-control"
+                  />
+                </div>
+                <div className="mb-3">
+                  <label htmlFor="cantidad" className="form-label">Cantidad</label>
+                  <input
+                    type="number"
+                    id="cantidad"
+                    name="cantidad"
+                    min="1"
+                    max="9999"
+                    value="1"
                     className="form-control"
                   />
                 </div>

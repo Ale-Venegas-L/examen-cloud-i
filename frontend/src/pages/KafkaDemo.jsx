@@ -9,11 +9,15 @@ export const KafkaDemo = () => {
   const navigate = useNavigate()
 
   const [pedidos, setPedidos] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [topicos, setTopicos] = useState([])
+  const [loadingPedidos, setLoadingPedidos] = useState(true)
+  const [loadingTopicos, setLoadingTopicos] = useState(true)
   const [error, setError] = useState(null)
   const [showToast, setShowToast] = useState(false)
   const [toastMessage, setToastMessage] = useState('')
   const [toastType, setToastType] = useState('success')
+  const [nuevoTopic, setNuevoTopic] = useState('')
+  const [topicEliminar, setTopicEliminar] = useState('')
 
   // Si no hay usuario, redirigir al login
   useEffect(() => {
@@ -25,15 +29,38 @@ export const KafkaDemo = () => {
   // Cargar pedidos desde el microservicio Kafka (GET /api/pedidos)
   const fetchPedidos = async () => {
     try {
-      setLoading(true)
+      setLoadingPedidos(true)
       const response = await kafkaApi.get('/pedidos')
       setPedidos(response.data)
       setError(null)
     } catch (err) {
-      setError('Error al cargar los pedidos de Kafka')
+      setError(
+        err.response?.status === 401
+          ? 'Sin autorización (401): el backend rechazó el token de Microsoft Entra ID'
+          : 'Error al cargar los pedidos de Kafka',
+      )
       console.error(err)
     } finally {
-      setLoading(false)
+      setLoadingPedidos(false)
+    }
+  }
+
+  // Cargar topics desde el microservicio Kafka (GET /api/v2/topicos)
+  const fetchTopicos = async () => {
+    try {
+      setLoadingTopicos(true)
+      const response = await kafkaApi.get('/api/v2/topicos')
+      setTopicos(response.data)
+      setError(null)
+    } catch (err) {
+      setError(
+        err.response?.status === 401
+          ? 'Sin autorización (401): el backend rechazó el token de Microsoft Entra ID'
+          : 'Error al cargar topics de Kafka',
+      )
+      console.error(err)
+    } finally {
+      setLoadingTopicos(false)
     }
   }
 
@@ -43,9 +70,47 @@ export const KafkaDemo = () => {
       const response = await kafkaApi.post('/pedidos', pedidoData)
       return response.data
     } catch (err) {
-      setError('Error al crear pedido en Kafka')
+      setError(
+        err.response?.status === 401
+          ? 'Sin autorización (401): el backend rechazó el token de Microsoft Entra ID'
+          : 'Error al crear pedido en Kafka',
+      )
       console.error(err)
       throw err
+    }
+  }
+
+  // Crear un nuevo topic Kafka
+  const crearTopicKafka = async () => {
+    try {
+      const response = await kafkaApi.post('/api/v2/topicos', {
+        nombre: nuevoTopic,
+        replicas: 3,
+        minInSyncReplicas: 2
+      })
+      mostrarToast('Topic creado exitosamente: ' + nuevoTopic, 'success')
+      setNuevoTopic('')
+      fetchTopicos()
+    } catch (err) {
+      mostrarToast('Error al crear topic: ' + (err.response?.data?.mensaje || err.message), 'danger')
+      console.error(err)
+    }
+  }
+
+  // Eliminar un topic Kafka
+  const eliminarTopicKafka = async () => {
+    if (!topicEliminar) {
+      mostrarToast('Por favor, seleccione un topic para eliminar', 'error')
+      return
+    }
+    try {
+      await kafkaApi.delete(`/api/v2/topicos/${topicEliminar}`)
+      mostrarToast('Topic eliminado exitosamente: ' + topicEliminar, 'success')
+      setTopicEliminar('')
+      fetchTopicos()
+    } catch (err) {
+      mostrarToast('Error al eliminar topic: ' + (err.response?.data?.mensaje || err.message), 'danger')
+      console.error(err)
     }
   }
 
@@ -58,10 +123,11 @@ export const KafkaDemo = () => {
     return () => clearTimeout(timeout)
   }
 
-  // Cargar pedidos al iniciar
+  // Cargar pedidos y topics al iniciar
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect */
     fetchPedidos()
+    fetchTopicos()
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [])
 
@@ -70,19 +136,6 @@ export const KafkaDemo = () => {
       <div className="container">
         <h2>Microservicio Kafka - Pedidos</h2>
         <p>Este demo usa Apache Kafka para el procesamiento y persistencia de pedidos.</p>
-
-        <div className="mb-3">
-          <button
-            onClick={fetchPedidos}
-            className="btn btn-primary"
-            title="Actualizar lista de pedidos"
-          >
-            Actualizar lista
-          </button>
-        </div>
-
-        {loading && <p>Cargando...</p>}
-        {error && <p style={{ color: 'red' }}>{error}</p>}
 
         {/* Sección de creación de pedidos */}
         <div className="card mb-3">
@@ -131,7 +184,7 @@ export const KafkaDemo = () => {
                   type="text"
                   id="producto"
                   name="producto"
-                  placeholder="Ej: Monitor 27&#0022;"
+                  placeholder="Ej: Monitor 27&#034;"
                   maxLength="120"
                   autoComplete="off"
                   required
@@ -147,7 +200,7 @@ export const KafkaDemo = () => {
                   min="1"
                   max="9999"
                   step="1"
-                  required
+                  value="1"
                   className="form-control"
                   inputMode="numeric"
                 />
@@ -159,38 +212,146 @@ export const KafkaDemo = () => {
           </div>
         </div>
 
+        {/* Sección de gestión de topics */}
+        <div className="card mb-3">
+          <h3 className="card-header">Gestionar Topics Kafka</h3>
+          <div className="card-body">
+            <div className="mb-3">
+              <label htmlFor="nuevoTopic" className="form-label">Nombre del nuevo topic</label>
+              <input
+                type="text"
+                id="nuevoTopic"
+                name="nuevoTopic"
+                placeholder="Ej: pedidos-nuevos"
+                maxLength="50"
+                value={nuevoTopic}
+                onChange={(e) => setNuevoTopic(e.target.value)}
+                className="form-control"
+                required
+              />
+              <button
+                type="button"
+                className="btn btn-secondary ms-2"
+                onClick={crearTopicKafka}
+                disabled={!nuevoTopic || loadingTopicos}
+              >
+                {loadingTopicos ? 'Creando...' : 'Crear topic'}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Lista de topics */}
+        <div className="card">
+          <h3 className="card-header">Topics disponibles</h3>
+          <div className="card-body">
+            {loadingTopicos && <p>Cargando topics...</p>}
+            {error && <p style={{ color: 'red' }}>{error}</p>}
+            {!loadingTopicos && topicos.length === 0 && <p>No hay topics registrados.</p>}
+
+            {Array.isArray(topicos) && topicos.length > 0 && (
+              <div className="table-responsive">
+                <table className="table table-bordered table-striped">
+                  <caption>Listado de topics Kafka</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Nombre</th>
+                      <th scope="col">Particiones</th>
+                      <th scope="col">Replicas</th>
+                      <th scope="col">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {topicos.map((topic) => (
+                      <tr key={topic}>
+                        <td>{topic}</td>
+                        <td>3</td>
+                        <td>3</td>
+                        <td>
+                          <button
+                            className="btn btn-sm btn-danger"
+                            onClick={() => setTopicEliminar(topic)}
+                            title="Eliminar topic"
+                          >
+                            Eliminar
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Selección de topic para eliminar */}
+        {topicos.length > 0 && (
+          <div className="card mt-3">
+            <div className="card-body">
+              <h4>Eliminar topic</h4>
+              <p>Selecciona un topic de la lista anterior para eliminarlo.</p>
+              <div className="mb-2">
+                <select
+                  className="form-select"
+                  value={topicEliminar}
+                  onChange={(e) => setTopicEliminar(e.target.value)}
+                  disabled={!topicEliminar}
+                >
+                  <option value="">-- Selecciona un topic --</option>
+                  {topicos.map((topic) => (
+                    <option key={topic} value={topic}>
+                      {topic}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <button
+                type="button"
+                className="btn btn-danger"
+                onClick={eliminarTopicKafka}
+                disabled={!topicEliminar || loadingTopicos}
+              >
+                {loadingTopicos ? 'Eliminando...' : 'Eliminar topic'}
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Sección de lista de pedidos */}
         <div className="card">
           <h3 className="card-header">Pedidos registrados</h3>
           <div className="card-body">
-            {loading && <p>Cargando...</p>}
+            {loadingPedidos && <p>Cargando...</p>}
             {error && <p style={{ color: 'red' }}>{error}</p>}
-            {!loading && !error && pedidos.length === 0 && <p>No hay pedidos registrados.</p>}
+            {!loadingPedidos && !error && pedidos.length === 0 && <p>No hay pedidos registrados.</p>}
 
             {Array.isArray(pedidos) && pedidos.length > 0 && (
-              <table className="table table-responsive">
-                <caption>Listado de pedidos registrados</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">ID</th>
-                    <th scope="col">Cliente</th>
-                    <th scope="col">Producto</th>
-                    <th scope="col">Cantidad</th>
-                    <th scope="col">Estado</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pedidos.map((pedido) => (
-                    <tr key={pedido.pedidoId}>
-                      <td>{pedido.pedidoId}</td>
-                      <td>{pedido.cliente}</td>
-                      <td>{pedido.producto}</td>
-                      <td>{pedido.cantidad}</td>
-                      <td>{pedido.estado}</td>
+              <div className="table-responsive">
+                <table className="table table-bordered table-hover table-striped">
+                  <caption>Listado de pedidos registrados</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">ID</th>
+                      <th scope="col">Cliente</th>
+                      <th scope="col">Producto</th>
+                      <th scope="col">Cantidad</th>
+                      <th scope="col">Estado</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {pedidos.map((pedido) => (
+                      <tr key={pedido.pedidoId}>
+                        <td>{pedido.pedidoId}</td>
+                        <td>{pedido.cliente}</td>
+                        <td>{pedido.producto}</td>
+                        <td>{pedido.cantidad}</td>
+                        <td>{pedido.estado}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </div>
         </div>

@@ -1,15 +1,16 @@
 import { useMsal } from '@azure/msal-react';
 import { Link, useNavigate } from 'react-router-dom';
+import { API_SCOPE, clearAccessToken } from '../auth/msal';
 
 export const Header = () => {
   const { accounts, instance, isLoading, logout } = useMsal();
   const navigate = useNavigate();
 
-  // Función de login
+  // Función de login usando redirect (alternativa al popup para evitar problemas de cookies SameSite)
   const handleLogin = () => {
     if (instance) {
       instance.loginRedirect({
-        scopes: [],
+        scopes: [API_SCOPE],
         prompt: 'select_account',
       }).catch((error) => {
         console.error('Login error:', error);
@@ -52,7 +53,7 @@ export const Header = () => {
               <Link to="/" className="nav-link">Inicio</Link>
             </li>
             <li className="nav-item">
-              <Link to="/pedidos" className="nav-link">Mis Pedidos</Link>
+              <Link to="/rabbitmq" className="nav-link">RabbitMQ Demo</Link>
             </li>
             <li className="nav-item">
               <Link to="/kafka" className="nav-link">Kafka Demo</Link>
@@ -60,7 +61,10 @@ export const Header = () => {
           </ul>
           <button
             className="btn btn-outline-light"
-            onClick={() => logout({ account: accounts[0] })}
+            onClick={() => {
+              clearAccessToken();
+              instance.logoutRedirect({ account: accounts[0], postLogoutRedirectUri: '/' });
+            }}
             type="button"
           >
             Cerrar sesión

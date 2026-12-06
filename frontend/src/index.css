@@ -1,15 +1,15 @@
 :root {
   --text: #1e293b;
-  --text-h: #f1f5f9;
-  --bg: #f1f5f9;
-  --border: #cbd5e1;
-  --code-bg: #f8fafc;
-  --accent: #3b82f6;
-  --accent-bg: rgba(59, 130, 246, 0.15);
-  --accent-border: rgba(59, 130, 246, 0.4);
-  --social-bg: rgba(241, 245, 249, 0.5);
+  --text-h: #f8fafc;
+  --bg: #fafafa;
+  --border: #98a2b3;
+  --code-bg: #f0f4f8;
+  --accent: #64b5f6;
+  --accent-bg: rgba(100, 181, 246, 0.15);
+  --accent-border: rgba(100, 181, 246, 0.4);
+  --social-bg: rgba(245, 246, 249, 0.5);
   --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+    rgba(0, 0, 0, 0.05) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
 
   --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
   --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
@@ -33,16 +33,16 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --text: #f8fafc;
-    --text-h: #1e293b;
-    --bg: #0f172a;
-    --border: #1e293b;
-    --code-bg: #1e293b;
-    --accent: #60a5fa;
-    --accent-bg: rgba(96, 165, 250, 0.2);
-    --accent-border: rgba(96, 165, 250, 0.4);
+    --text-h: #f8fafc;
+    --bg: #111827;
+    --border: #374151;
+    --code-bg: #1f2937;
+    --accent: #93c5fd;
+    --accent-bg: rgba(147, 197, 253, 0.2);
+    --accent-border: rgba(147, 197, 253, 0.4);
     --social-bg: rgba(30, 41, 59, 0.5);
     --shadow:
-      rgba(0, 0, 0, 0.5) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
+      rgba(0, 0, 0, 0.3) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
   }
 
   #social .button-icon {
@@ -101,6 +101,124 @@ code,
   display: inline-flex;
   border-radius: 4px;
   color: var(--text-h);
+}
+
+/* === SOBREESCRITOS DE PALETTE BOOTSTRAP === */
+
+/* Raíces CSS vars para que BS las use si necesita */
+:root {
+  --bs-primary: var(--accent);
+  --bs-primary-rgb: 100, 181, 246;
+  --bs-secondary: var(--border);
+  --bs-success: #198754;
+  --bs-danger: #dc3545;
+  --bs-warning: #ffc107;
+  --bs-info: #0dcaf9;
+  --bs-light: var(--bg);
+  --bs-dark: var(--text);
+}
+
+/* --- Botones --- */
+.btn-primary {
+  --bs-btn-bg: var(--accent);
+  --bs-btn-border-color: var(--accent);
+  --bs-btn-color: #fff;
+  --bs-btn-hover-bg: #93c5fd;
+  --bs-btn-hover-border-color: #93c5fd;
+  --bs-btn-focus-shadow: 0 0 0 3px var(--accent-bg) !important;
+}
+.btn-primary:focus-visible {
+  --bs-btn-focus-shadow: 0 0 0 3px var(--accent-bg) !important;
+}
+.btn-outline-light {
+  --bs-btn-color: var(--text);
+  --bs-btn-border-color: var(--border);
+  --bs-btn-hover-bg: var(--accent-bg);
+  --bs-btn-hover-color: var(--accent);
+  --bs-btn-hover-border-color: var(--accent);
+}
+
+/* --- Cards --- */
+.card {
+  --bs-card-spacer-y: 1rem;
+  --bs-card-spacer-x: 1rem;
+  --bs-card-title-spacer-y: .5rem;
+  --bs-card-border-color: var(--border);
+  --bs-card-bg: var(--bg);
+  --bs-card-title-color: var(--text);
+  --bs-card-subtitle-color: var(--text-h);
+}
+.card-header {
+  --bs-card-header-bg: var(--bg);
+  --bs-card-header-border-color: var(--border);
+  --bs-card-header-color: var(--text);
+}
+.card-body {
+  --bs-card-bg: var(--bg);
+}
+
+/* Formularios */
+.form-control {
+  --bs-form-control-color: var(--text);
+  --bs-form-control-bg: var(--code-bg);
+  --bs-form-control-border-color: var(--border);
+  --bs-form-control-focus-border-color: var(--accent);
+  --bs-form-control-focus-shadow: 0 0 0 3px var(--accent-bg) !important;
+}
+.form-label {
+  --bs-form-label-color: var(--text);
+  --bs-form-label-bg: var(--bg);
+}
+
+/* Alertas */
+.alert {
+  --bs-alert-bg: var(--accent-bg);
+  --bs-alert-border-color: var(--accent);
+  --bs-alert-color: var(--accent);
+}
+.alert-secondary {
+  --bs-alert-bg: var(--social-bg);
+  --bs-alert-border-color: var(--border);
+  --bs-alert-color: var(--text);
+}
+
+/* Tablas */
+.table {
+  --bs-table-bg: var(--bg);
+  --bs-table-color: var(--text);
+  --bs-table-border-color: var(--border);
+  --bs-table-striped-bg: var(--code-bg);
+}
+.table thead {
+  --bs-table-bg: var(--bg);
+  --bs-table-color: var(--text);
+}
+
+/* Navbar */
+.navbar-dark {
+  --bs-navbar-color: rgba(var(--text-rgb), 0.7);
+  --bs-navbar-brand-color: var(--text);
+  --bs-navbar-brand-hover-color: var(--text);
+  --bs-navbar-nav-link-color: rgba(var(--text-rgb), 0.7);
+  --bs-navbar-nav-link-hover-color: var(--text);
+  --bs-navbar-toggler-border-color: var(--border);
+}
+.navbar-dark .navbar-toggler {
+  --bs-navbar-toggler-color: var(--text);
+  --bs-navbar-toggler-bg: var(--bg);
+}
+
+/* Texto global */
+body {
+  --bs-body-color: var(--text);
+  --bs-body-bg: var(--bg);
+}
+
+a {
+  color: var(--accent);
+}
+a:hover {
+  color: #93c5fd;
 }
 
 code {

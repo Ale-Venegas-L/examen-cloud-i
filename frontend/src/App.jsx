@@ -11,7 +11,7 @@ function App() {
         <Header />
         <Routes>
           <Route path="/" element={<Home />} />
-          <Route path="/pedidos" element={<Pedidos />} />
+          <Route path="/rabbitmq" element={<Pedidos />} />
           <Route path="/kafka" element={<KafkaDemo />} />
           <Route path="/login" element={<Home />} />
         </Routes>

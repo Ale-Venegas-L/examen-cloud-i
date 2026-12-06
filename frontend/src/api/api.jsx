@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { getAccessToken, clearAccessToken } from '../auth/msal'
 
 // Create axios instance with base URL pointing to your backend
 // Se puede configurar por entorno: 'rabbitmq' o 'kafka'
@@ -7,38 +8,36 @@ const api = axios.create({
   withCredentials: true,
 })
 
-// Instancia para el microservicio Kafka (puerta 8082)
+// Instancia para el microservicio Kafka (puerto 8082)
 const kafkaApi = axios.create({
-  baseURL: 'http://localhost:8082/api/v2', // Puerto del microservicio Kafka
+  baseURL: 'http://localhost:8082/api/v2',
   withCredentials: true,
 })
 
 export { api, kafkaApi }
 
-// Request interceptor to add JWT to every request
-api.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem('jwt_token')
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`
-    }
-    return config
-  },
-  (error) => {
-    return Promise.reject(error)
+// Adjunta el access token de Microsoft Entra ID a todas las llamadas al backend.
+const conTokenDeEntra = async (config) => {
+  const token = await getAccessToken()
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`
   }
-)
+  return config
+}
 
-// Optional: response interceptor to handle token refresh or auth errors
-api.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    if (error.response?.status === 401) {
-      // Token inválido o expirado - puede redirigir al login
-      console.warn('Token expirado o no autorizado')
-    }
-    return Promise.reject(error)
+api.interceptors.request.use(conTokenDeEntra, (error) => Promise.reject(error))
+kafkaApi.interceptors.request.use(conTokenDeEntra, (error) => Promise.reject(error))
+
+const reaccionarAError = (error) => {
+  if (error.response?.status === 401) {
+    // Token rechazado por el backend: se descarta para que el siguiente intento pida uno nuevo.
+    clearAccessToken()
+    console.warn('Token rechazado por el backend (401). Se volverá a solicitar el access token.')
   }
-)
+  return Promise.reject(error)
+}
+
+api.interceptors.response.use((response) => response, reaccionarAError)
+kafkaApi.interceptors.response.use((response) => response, reaccionarAError)
 
 export default api

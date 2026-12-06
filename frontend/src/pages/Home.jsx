@@ -12,7 +12,7 @@ export const Home = () => {
       ) : (
         <p>Por favor, inicia sesión para acceder a las funcionalidades.</p>
       )}
-      <Link to="/pedidos">Ver mis pedidos</Link>
+      <Link to="/rabbitmq">Ver pedidos RabbitMQ</Link>
     </section>
   )
 }

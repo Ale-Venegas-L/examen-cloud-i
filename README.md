@@ -71,10 +71,58 @@ Ambos microservicios utilizan la misma infraestructura de colas y exchanges:
 - **Backend**: Two Spring Boot modules (Java 17)
 - **Mensajería**: Apache Kafka + RabbitMQ (ambos usados por ambos microservicios)
 - **Base de datos**: H2 (persistente en archivos, también configurable para Cloud)
-- **Seguridad**: OAuth2 con IDaaS (AWS Academy Learner Lab / Azure)
+- **Seguridad**: Spring Security (resource server OAuth2) validando el JWT de Microsoft Entra ID
 - **Frontend**: React, Vite
 - **Contenedores**: Docker + Docker Compose
 - **Build**: Maven con wrappers `mvnw`
+
+## Seguridad (Microsoft Entra ID)
+
+Los dos microservicios son **resource servers** de OAuth2 con Spring Security: toda petición a `/api/**` debe llevar un access token de Microsoft Entra ID en `Authorization: Bearer <jwt>`. Spring Security valida la firma (JWKS del tenant), el `iss` y el `aud` del token.
+
+Archivos clave:
+
+- `kafka/src/main/java/com/minipedidos/config/SecurityConfig.java`: cadena de filtros del microservicio Kafka
+- `rabbitmq/src/main/java/com/minipedidos/config/SecurityConfig.java`: cadena de filtros del microservicio RabbitMQ
+- `frontend/src/auth/msal.js`: configuración MSAL y obtención del access token
+
+### Reglas de acceso
+
+| Ruta | Acceso |
+|---|---|
+| `/actuator/health`, `/actuator/health/**`, `/actuator/info` | sin token (health check del ALB) |
+| `/api/**` | token de Entra ID obligatorio |
+| Cualquier otra ruta | token obligatorio |
+
+### Variables de entorno
+
+Backend (`kafka/.../application.properties` y `rabbitmq/.../application.properties`). Todos los valores tienen default local, así que la app arranca sin configurar nada:
+
+| Variable | Descripción | Default |
+|---|---|---|
+| `AZURE_TENANT_ID` | Tenant (directorio) de Entra ID | `6ee124ad-b988-4f3b-80f7-4c04da218a10` |
+| `AZURE_ISSUER_URI` | Issuer completo. Si existe, tiene prioridad sobre `AZURE_TENANT_ID` | `https://login.microsoftonline.com/<tenant>/v2.0` |
+| `AZURE_CLIENT_ID` | Application (client) ID de la app | `201f514e-1208-4763-8338-885d2b35b6a7` |
+| `AZURE_AD_AUDIENCE` | Audience aceptado, lista separada por comas | `api://<clientId>,<clientId>` |
+| `CORS_ALLOWED_ORIGINS` | Orígenes permitidos del frontend (coma para varios) | `http://localhost:5173` |
+| `SESSION_COOKIE_SECURE` | Cookie `Secure` (usar `true` detrás de HTTPS) | `false` |
+
+Frontend (`frontend/.env`; hay un `.env.example` para copiar). Vite solo lee `.env` desde `frontend/`, por eso el `.env` de la raíz no lo consume nada:
+
+| Variable | Descripción | Default |
+|---|---|---|
+| `VITE_ENTRA_TENANT_ID` | Tenant de Entra ID | `6ee124ad-b988-4f3b-80f7-4c04da218a10` |
+| `VITE_ENTRA_CLIENT_ID` | Client ID de la app | `201f514e-1208-4763-8338-885d2b35b6a7` |
+| `VITE_API_SCOPE` | Scope del access token que se envía al backend | `api://<clientId>/.default` |
+| `VITE_REDIRECT_URI` | Redirect URI registrado para la SPA | `http://localhost:5173` |
+
+No se necesita client secret ni certificado: el backend solo valida tokens emitidos por Entra ID.
+
+### Notas de comportamiento
+
+- La consola H2 (`spring.h2.console.enabled=true`) ya no arranca en Spring Boot 4: ese soporte vive en el módulo `spring-boot-h2console`, que no está en el proyecto. La regla `permitAll` de `/h2-console/**` ya está en `SecurityConfig`; si se agrega el módulo hay que permitir además `X-Frame-Options: SAMEORIGIN` para que los frames de la consola se rendericen.
+- Sin token, las rutas inexistentes devuelven 401 en lugar de 404: el dispatch a `/error` también exige autenticación.
+- En producción: `SESSION_COOKIE_SECURE=true`, HTTPS y `CORS_ALLOWED_ORIGINS` con el dominio real del frontend.
 
 ## Requisitos previos
 
@@ -95,7 +143,7 @@ docker-compose up -d
 
 - **RabbitMQ Management**: `http://localhost:15672` (usuario: `guest`, contraseña: `guest`)
 - **Kafka UI**: `http://localhost:8081`
-- **Microservicio Kafka**: Puerto 8081 (configurado en `kafka/application.properties`)
+- **Microservicio Kafka**: Puerto 8082 (configurado en `kafka/application.properties`)
 - **Microservicio RabbitMQ**: Puerto 8080 (configurado en `rabbitmq/application.properties`)
 - **Frontend**: Puerto configurado en `frontend/package.json`
 
@@ -144,11 +192,11 @@ Los valores por defecto coinciden con la configuración de Docker Compose (local
 
 ## Flujo de mensajes
 
-1. **Acceso al sistema**: El usuario inicia sesión mediante OpenID Connect (Cognito) y el token JWT se almacena en `localStorage`
+1. **Acceso al sistema**: El usuario inicia sesión con Microsoft Entra ID (OpenID Connect) y el access token JWT se almacena en `localStorage`
 
 2. **Elección de microservicio**: El frontend ofrece dos rutas paralelas:
    - **Página "Pedidos"**: Envía los pedidos al microservicio RabbitMQ (puerto 8080)
-   - **Página "Kafka Demo"**: Envía los pedidos al microservicio Kafka (puerto 8081)
+   - **Página "Kafka Demo"**: Envía los pedidos al microservicio Kafka (puerto 8082)
    - El usuario elige qué arquitectura utilizar para cada pedido
 
 3. **Ingreso de pedido**: En ambas páginas se muestra un formulario con:
@@ -159,7 +207,7 @@ Los valores por defecto coinciden con la configuración de Docker Compose (local
 
 4. **Envío al microservicio seleccionado**:
    - **RabbitMQ**: POST a `http://localhost:8080/api/v1/pedidos` → cola `pedidos.cola`
-   - **Kafka**: POST a `http://localhost:8081/api/v2/pedidos` → topic `pedidos`
+   - **Kafka**: POST a `http://localhost:8082/api/v2/pedidos` → topic `pedidos`
    - Los datos incluyen: cliente, producto, cantidad, estado
 
 5. **Procesamiento en el backend**:
@@ -169,3 +217,40 @@ Los valores por defecto coinciden con la configuración de Docker Compose (local
    - Los pedidos procesados exitosamente se publican en el topic Kafka `pedidos-procesados` (solo el microservicio Kafka)
 
 6. **Visualización**: El usuario actualiza la lista y ve los pedidos con su estado actual en la página correspondiente
+
+### Gestión de Topics Kafka (API REST)
+
+El microservicio Kafka expone endpoints REST para crear, modificar y eliminar topics dinámicamente:
+
+| Método | Endpoint | Descripción |
+|---|---|---|
+| `GET` | `/api/v2/topicos` | Listar todos los topics existentes |
+| `POST` | `/api/v2/topicos` | Crear un nuevo topic |
+| `DELETE` | `/api/v2/topicos/{nombre}` | Eliminar un topic |
+| `PUT` | `/api/v2/topicos/{nombre}` | Modificar configuración de un topic |
+
+**Parámetros de creación (POST):**
+- `nombre` (required): Nombre del topic a crear
+- `replicas` (optional, default: 3): Factor de replicación
+- `minInSyncReplicas` (optional, default: 2): Réplicas en sincronía mínima
+
+**Ejemplo - Crear topic:**
+```bash
+curl -X POST "http://localhost:8082/api/v2/topicos?nombre=pedidos-nuevos&replicas=3&minInSyncReplicas=2"
+```
+
+**Ejemplo - Eliminar topic:**
+```bash
+curl -X DELETE "http://localhost:8082/api/v2/topicos/pedidos-nuevos"
+```
+
+**Desde el frontend**: La página "Kafka Demo" incluye una sección de gestión de topics donde se pueden crear nuevos topics y eliminar los existentes, conectándose directamente a estos endpoints API.
+
+### Variables de entorno adicionales para topics
+
+| Variable | Descripción | Default |
+|---|---|---|
+| `KAFKA_TOPIC_REPLICAS` | Factor de replicación por defecto para nuevos topics | `3` |
+| `KAFKA_MIN_INSYNC_REPLICAS` | Réplicas mínimas en sincronía | `2` |
+
+Estos valores también se pueden pasar como parámetros en las llamadas API REST.

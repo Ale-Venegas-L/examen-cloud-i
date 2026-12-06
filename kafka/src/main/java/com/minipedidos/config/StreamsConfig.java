@@ -11,12 +11,25 @@ public class StreamsConfig {
 
     @Bean
     public Topology topology(StreamsBuilder streamsBuilder) {
-        // Definimos una topología mínima que lee del topic "pedidos"
-        // y hace un procesamiento básico (passthrough) hacia "pedidos-procesados"
+        // Definimos una topología que lee del topic "pedidos" y enruta
+        // mensajes exitosos a "pedidos-procesados" y errores a "pedidos-dlq"
+
         KStream<String, String> pedidos = streamsBuilder.stream("pedidos");
 
-        // Passthrough: simplemente reenvía los mensajes al otro topic
-        pedidos.to("pedidos-procesados");
+        // Filtrar mensajes con error (cliente ERROR o TEMPORAL) → ir a DLQ
+        KStream<String, String> mensajesConError = pedidos.filter(
+                (key, value) -> value.contains("\"cliente\":\"ERROR\"") ||
+                        value.contains("\"cliente\":\"TEMPORAL\"")
+        );
+
+        // El resto de mensajes → pedidos-procesados
+        pedidos.filter(
+                (key, value) -> !value.contains("\"cliente\":\"ERROR\"") &&
+                        !value.contains("\"cliente\":\"TEMPORAL\"")
+        ).to("pedidos-procesados");
+
+        // Mensajes con error → pedidos-dlq
+        mensajesConError.to("pedidos-dlq");
 
         return streamsBuilder.build();
     }

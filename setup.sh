@@ -81,11 +81,13 @@ log "Setup RabbitMQ completado."
 # Inicializar tópicos de Kafka
 log "Inicializando tópicos de Kafka"
 KAFKA_HOST="localhost:9092"
-KAFKA_TOPICS=("pedidos" "pedidos-procesados")
+KAFKA_TOPICS=("pedidos" "pedidos-procesados" "pedidos-dlq")
+KAFKA_REPLICATION=3
+KAFKA_PARTITIONS=3
 
 for topic in "${KAFKA_TOPICS[@]}"; do
-    if ! kafka-topics.sh --bootstrap-server "$KAFKA_HOST" --list 2>/dev/null | grep -q "^$topic$"; then
-        kafka-topics.sh --bootstrap-server "$KAFKA_HOST" --create --topic "$topic" --partitions 3 --replication-factor 1 --if-not-exists
+    if ! kafka-topics.sh --bootstrap-server "$KAFKA_HOST" --list 2>/dev/null | grep -q "^${topic}$"; then
+        kafka-topics.sh --bootstrap-server "$KAFKA_HOST" --create --topic "$topic" --partitions "$KAFKA_PARTITIONS" --replication-factor "$KAFKA_REPLICATION" --if-not-exists
         echo "Tópico Kafka creado: $topic"
     else
         echo "El tópico Kafka ya existe: $topic"
