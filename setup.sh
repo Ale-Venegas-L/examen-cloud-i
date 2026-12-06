@@ -76,4 +76,20 @@ curl -sf -u "$usuario:$passwd" "$HOST/api/queues/%2F" | python3 -c "import sys,j
 echo "--- Políticas ---"
 curl -sf -u "$usuario:$passwd" "$HOST/api/policies/%2F" | python3 -c "import sys,json; [print(p['name'], p['pattern']) for p in json.load(sys.stdin)]"
 
-log "Setup completado."
+log "Setup RabbitMQ completado."
+
+# Inicializar tópicos de Kafka
+log "Inicializando tópicos de Kafka"
+KAFKA_HOST="localhost:9092"
+KAFKA_TOPICS=("pedidos" "pedidos-procesados")
+
+for topic in "${KAFKA_TOPICS[@]}"; do
+    if ! kafka-topics.sh --bootstrap-server "$KAFKA_HOST" --list 2>/dev/null | grep -q "^$topic$"; then
+        kafka-topics.sh --bootstrap-server "$KAFKA_HOST" --create --topic "$topic" --partitions 3 --replication-factor 1 --if-not-exists
+        echo "Tópico Kafka creado: $topic"
+    else
+        echo "El tópico Kafka ya existe: $topic"
+    fi
+done
+
+log "Inicialización de Kafka completada."

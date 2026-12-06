@@ -2,6 +2,7 @@ package com.minipedidos.consumer;
 
 import com.minipedidos.config.RabbitMQConfig;
 import com.minipedidos.model.Pedido;
+import com.minipedidos.store.PedidoStore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
@@ -13,6 +14,12 @@ public class PedidoConsumer {
     private static final Logger logger = LoggerFactory.getLogger(PedidoConsumer.class);
 
     private static final int MAX_RETRIES = 3;
+
+    private final PedidoStore pedidoStore;
+
+    public PedidoConsumer(PedidoStore pedidoStore) {
+        this.pedidoStore = pedidoStore;
+    }
 
     @RabbitListener(
             queues = RabbitMQConfig.COLA_PEDIDOS
@@ -33,6 +40,8 @@ public class PedidoConsumer {
 
             logger.error("ERROR PERMANENTE: pedido {} - enviando a DLQ", pedido.getPedidoId());
 
+            pedidoStore.actualizarEstado(pedido.getPedidoId(), "RECHAZADO");
+
             // El mecanismo de default-requeue-rejected=false en application.properties
             // hará que el mensaje vaya a la DLQ en lugar de ser reenviado
             throw new RuntimeException("Error permanente - enviar a DLQ");
@@ -51,6 +60,7 @@ public class PedidoConsumer {
         }
 
         // CASO 3: PEDIDO NORMAL
+        pedidoStore.actualizarEstado(pedido.getPedidoId(), "PROCESADO");
         logger.info("Estado: {}", pedido.getEstado());
         logger.info("Pedido procesado correctamente");
     }

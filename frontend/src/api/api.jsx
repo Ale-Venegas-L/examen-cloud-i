@@ -7,9 +7,9 @@ const api = axios.create({
   withCredentials: true,
 })
 
-// Instancia para el microservicio Kafka (puerta 8081)
+// Instancia para el microservicio Kafka (puerta 8082)
 const kafkaApi = axios.create({
-  baseURL: 'http://localhost:8081/api/v2', // Puerto del microservicio Kafka
+  baseURL: 'http://localhost:8082/api/v2', // Puerto del microservicio Kafka
   withCredentials: true,
 })
 

@@ -1,5 +1,6 @@
 reqs.md
 kafka/data
+.env
 
 HELP.md
 target/
