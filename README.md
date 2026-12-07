@@ -135,7 +135,7 @@ No se necesita client secret ni certificado: el backend solo valida tokens emiti
 
 ### Con Docker Compose (recomendado)
 
-Levanta toda la infraestructura (RabbitMQ, Kafka cluster y kafka-ui):
+Levanta toda la infraestructura (RabbitMQ, cluster Kafka, inicializador de topics y kafka-ui):
 
 ```bash
 docker-compose up -d
@@ -143,6 +143,7 @@ docker-compose up -d
 
 - **RabbitMQ Management**: `http://localhost:15672` (usuario: `guest`, contraseña: `guest`)
 - **Kafka UI**: `http://localhost:8081`
+- **Topics Kafka**: `pedidos`, `pedidos-procesados` y `pedidos-dlq` (se crean al iniciar el cluster)
 - **Microservicio Kafka**: Puerto 8082 (configurado en `kafka/application.properties`)
 - **Microservicio RabbitMQ**: Puerto 8080 (configurado en `rabbitmq/application.properties`)
 - **Frontend**: Puerto configurado en `frontend/package.json`
@@ -156,7 +157,7 @@ El script `setup.sh` configura automáticamente la topología de RabbitMQ:
 3. Crea el Dead Letter Exchange y Queue
 4. Vincula la DLQ al DLX
 5. Crea la política de dead-letter para la cola `pedidos.cola`
-6. Inicializa los topics de Kafka (`pedidos`, `pedidos-procesados`)
+6. También inicializa los topics de Kafka (`pedidos`, `pedidos-procesados`, `pedidos-dlq`) si `kafka-topics.sh` está disponible localmente
 
 Ejecuta el script después de levantar los contenedores:
 

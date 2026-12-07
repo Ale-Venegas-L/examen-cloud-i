@@ -1,16 +1,13 @@
 import axios from 'axios'
 import { getAccessToken, clearAccessToken } from '../auth/msal'
 
-// Create axios instance with base URL pointing to your backend
-// Se puede configurar por entorno: 'rabbitmq' o 'kafka'
 const api = axios.create({
-  baseURL: 'http://localhost:8080/api', // Puerto del microservicio RabbitMQ
+  baseURL: '/api',
   withCredentials: true,
 })
 
-// Instancia para el microservicio Kafka (puerto 8082)
 const kafkaApi = axios.create({
-  baseURL: 'http://localhost:8082/api/v2',
+  baseURL: '/api/v2',
   withCredentials: true,
 })
 

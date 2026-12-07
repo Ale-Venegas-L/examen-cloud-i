@@ -104,6 +104,36 @@ services:
     volumes:
       - kafka-3-data:/var/lib/kafka/data
 
+  kafka-init:
+    image: apache/kafka:4.1.2
+    depends_on:
+      - kafka-1
+      - kafka-2
+      - kafka-3
+    entrypoint: ["/bin/bash", "-ec"]
+    command:
+      - |
+        bootstrap="kafka-1:29092"
+        for attempt in {1..60}; do
+          if /opt/kafka/bin/kafka-topics.sh --bootstrap-server "$${bootstrap}" --list >/dev/null 2>&1; then
+            break
+          fi
+          sleep 2
+        done
+        if ! /opt/kafka/bin/kafka-topics.sh --bootstrap-server "$${bootstrap}" --list >/dev/null 2>&1; then
+          echo "Kafka no estuvo disponible después de 120 segundos." >&2
+          exit 1
+        fi
+        for topic in pedidos pedidos-procesados pedidos-dlq; do
+          /opt/kafka/bin/kafka-topics.sh \
+            --bootstrap-server "$${bootstrap}" \
+            --create \
+            --if-not-exists \
+            --topic "$${topic}" \
+            --partitions 3 \
+            --replication-factor 3
+        done
+
   kafka-ui:
     image: provectuslabs/kafka-ui:v0.7.2
     container_name: kafka-ui

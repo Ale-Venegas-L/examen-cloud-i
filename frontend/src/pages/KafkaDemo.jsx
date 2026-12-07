@@ -18,6 +18,12 @@ export const KafkaDemo = () => {
   const [toastType, setToastType] = useState('success')
   const [nuevoTopic, setNuevoTopic] = useState('')
   const [topicEliminar, setTopicEliminar] = useState('')
+  const [topicEditar, setTopicEditar] = useState('')
+  const [nombreTopicEditando, setNombreTopicEditando] = useState('')
+  const [replicasTopicEditando, setReplicasTopicEditando] = useState(3)
+  const [minInSyncReplicasEditando, setMinInSyncReplicasEditando] = useState(2)
+  const [retencionMsEditando, setRetencionMsEditando] = useState(-1)
+  const [cleanupPolicyEditando, setCleanupPolicyEditando] = useState('delete')
 
   // Si no hay usuario, redirigir al login
   useEffect(() => {
@@ -49,7 +55,7 @@ export const KafkaDemo = () => {
   const fetchTopicos = async () => {
     try {
       setLoadingTopicos(true)
-      const response = await kafkaApi.get('/api/v2/topicos')
+      const response = await kafkaApi.get('/topicos')
       setTopicos(response.data)
       setError(null)
     } catch (err) {
@@ -83,10 +89,12 @@ export const KafkaDemo = () => {
   // Crear un nuevo topic Kafka
   const crearTopicKafka = async () => {
     try {
-      const response = await kafkaApi.post('/api/v2/topicos', {
-        nombre: nuevoTopic,
-        replicas: 3,
-        minInSyncReplicas: 2
+      await kafkaApi.post('/topicos', null, {
+        params: {
+          nombre: nuevoTopic,
+          replicas: 3,
+          minInSyncReplicas: 2,
+        },
       })
       mostrarToast('Topic creado exitosamente: ' + nuevoTopic, 'success')
       setNuevoTopic('')
@@ -104,12 +112,40 @@ export const KafkaDemo = () => {
       return
     }
     try {
-      await kafkaApi.delete(`/api/v2/topicos/${topicEliminar}`)
+      await kafkaApi.delete(`/topicos/${encodeURIComponent(topicEliminar)}`)
       mostrarToast('Topic eliminado exitosamente: ' + topicEliminar, 'success')
       setTopicEliminar('')
       fetchTopicos()
     } catch (err) {
       mostrarToast('Error al eliminar topic: ' + (err.response?.data?.mensaje || err.message), 'danger')
+      console.error(err)
+    }
+  }
+  // Editar un topic Kafka
+  const editarTopicKafka = async () => {
+    if (!topicEditar) {
+      mostrarToast('Por favor, seleccione un topic para editar', 'error')
+      return
+    }
+    try {
+      const response = await kafkaApi.put(`/api/v2/topicos/${topicEditar}`, {
+        nombre: nombreTopicEditando,
+        replicas: parseInt(replicasTopicEditando),
+        minInSyncReplicas: parseInt(minInSyncReplicasEditando),
+        retentionMs: parseInt(retencionMsEditando),
+        cleanupPolicy: cleanupPolicyEditando
+      })
+      mostrarToast('Topic actualizado exitosamente: ' + topicEditar, 'success')
+      // Resetear campos de edición
+      setTopicEditar('')
+      setNombreTopicEditando('')
+      setReplicasTopicEditando(3)
+      setMinInSyncReplicasEditando(2)
+      setRetencionMsEditando(-1)
+      setCleanupPolicyEditando('delete')
+      fetchTopicos()
+    } catch (err) {
+      mostrarToast('Error al actualizar topic: ' + (err.response?.data?.mensaje || err.message), 'danger')
       console.error(err)
     }
   }
@@ -200,7 +236,7 @@ export const KafkaDemo = () => {
                   min="1"
                   max="9999"
                   step="1"
-                  value="1"
+                  defaultValue="1"
                   className="form-control"
                   inputMode="numeric"
                 />
@@ -313,6 +349,115 @@ export const KafkaDemo = () => {
                 disabled={!topicEliminar || loadingTopicos}
               >
                 {loadingTopicos ? 'Eliminando...' : 'Eliminar topic'}
+              </button>
+            </div>
+          </div>
+        )}
+                {/* Sección para editar topicos */}
+        {topicos.length > 0 && (
+          <div className="card mt-3">
+            <div className="card-body">
+              <h4>Editar topic</h4>
+              <p>Selecciona un topic de la lista anterior para modificar su nombre y configuración.</p>
+              <div className="mb-3">
+                <select
+                  className="form-select"
+                  value={topicEditar}
+                  onChange={(e) => {
+                    setTopicEditar(e.target.value)
+                    // Llenar los campos con los valores actuales del topic seleccionado
+                    const topic = topicos.find(t => t === e.target.value)
+                    if (topic) {
+                      // Por defecto, mostrar valores actuales; en un setup real harías una llamada API para obtener configs detalladas
+                      setNombreTopicEditando(topic)
+                      setReplicasTopicEditando(3)
+                      setMinInSyncReplicasEditando(2)
+                      setRetencionMsEditando(-1)
+                      setCleanupPolicyEditando('delete')
+                    }
+                  }}
+                  disabled={!topicEditar || loadingTopicos}
+                >
+                  <option value="">-- Selecciona un topic --</option>
+                  {topicos.map((topic) => (
+                    <option key={topic} value={topic}>
+                      {topic}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="row mb-3">
+                <div className="col-md-6">
+                  <label htmlFor="nombreTopicEditando" className="form-label">Nombre del topic</label>
+                  <input
+                    type="text"
+                    className="form-control"
+                    id="nombreTopicEditando"
+                    value={nombreTopicEditando}
+                    onChange={(e) => setNombreTopicEditando(e.target.value)}
+                    disabled={loadingTopicos}
+                  />
+                </div>
+                <div className="col-md-6">
+                  <label htmlFor="replicasEditando" className="form-label">Replicas</label>
+                  <input
+                    type="number"
+                    className="form-control"
+                    id="replicasEditando"
+                    value={replicasTopicEditando}
+                    onChange={(e) => setReplicasTopicEditando(e.target.value)}
+                    min="1"
+                    disabled={loadingTopicos}
+                  />
+                </div>
+              </div>
+              <div className="row mb-3">
+                <div className="col-md-6">
+                  <label htmlFor="minInSyncReplicasEditando" className="form-label">Min In Sync Replicas</label>
+                  <input
+                    type="number"
+                    className="form-control"
+                    id="minInSyncReplicasEditando"
+                    value={minInSyncReplicasEditando}
+                    onChange={(e) => setMinInSyncReplicasEditando(e.target.value)}
+                    min="1"
+                    disabled={loadingTopicos}
+                  />
+                </div>
+                <div className="col-md-6">
+                  <label htmlFor="retencionMsEditando" className="form-label">Retención (ms)</label>
+                  <input
+                    type="number"
+                    className="form-control"
+                    id="retencionMsEditando"
+                    value={retencionMsEditando}
+                    onChange={(e) => setRetencionMsEditando(e.target.value)}
+                    disabled={loadingTopicos}
+                  />
+                </div>
+              </div>
+              <div className="row mb-3">
+                <div className="col-md-12">
+                  <label htmlFor="cleanupPolicyEditando" className="form-label">Cleanup Policy</label>
+                  <select
+                    className="form-select"
+                    id="cleanupPolicyEditando"
+                    value={cleanupPolicyEditando}
+                    onChange={(e) => setCleanupPolicyEditando(e.target.value)}
+                    disabled={loadingTopicos}
+                  >
+                    <option value="delete">delete</option>
+                    <option value="compact">compact</option>
+                  </select>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={editarTopicKafka}
+                disabled={!topicEditar || loadingTopicos}
+              >
+                {loadingTopicos ? 'Actualizando...' : 'Actualizar topic'}
               </button>
             </div>
           </div>

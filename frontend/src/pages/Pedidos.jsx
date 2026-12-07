@@ -28,7 +28,7 @@ export const Pedidos = () => {
       setLoading(true)
       // Usamos la API de RabbitMQ en puerto 8080
       const token = await getAccessToken()
-      const response = await fetch('http://localhost:8080/api/v1/pedidos', {
+      const response = await fetch('/api/v1/pedidos', {
         credentials: 'include',
         headers: {
           'Accept': 'application/json',
@@ -57,7 +57,7 @@ export const Pedidos = () => {
   const enviarPedidoRabbit = async (pedidoData) => {
     try {
       const token = await getAccessToken()
-      const response = await fetch('http://localhost:8080/api/v1/pedidos', {
+      const response = await fetch('/api/v1/pedidos', {
         method: 'POST',
         credentials: 'include',
         headers: {
@@ -191,7 +191,7 @@ export const Pedidos = () => {
                     name="cantidad"
                     min="1"
                     max="9999"
-                    value="1"
+                    defaultValue="1"
                     className="form-control"
                   />
                 </div>
